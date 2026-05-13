@@ -1,0 +1,21 @@
+# 环境变量（含微信密钥，不能提交）
+server/.env
+.env
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 本地数据库
+*.db
+
+# OS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+
+# 小程序编译产物
+dist/
+unpackage/
