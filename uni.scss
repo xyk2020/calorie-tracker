@@ -1,0 +1,64 @@
+// ========================================
+// uni.scss - uni-app 全局 SCSS 变量
+//
+// 定义全局可用的 SCSS 变量和 mixin。
+// 在页面和组件的 style 中可以直接使用这些变量。
+// ========================================
+
+/* ===== 主题色 ===== */
+$primary-color: #4CAF50;
+$primary-dark: #388E3C;
+$primary-light: #C8E6C9;
+$danger-color: #F44336;
+$warning-color: #FF9800;
+$info-color: #2196F3;
+
+/* ===== 文字颜色 ===== */
+$text-primary: #333333;
+$text-secondary: #666666;
+$text-hint: #999999;
+
+/* ===== 背景色 ===== */
+$bg-color: #F5F5F5;
+$card-bg: #FFFFFF;
+$border-color: #E0E0E0;
+
+/* ===== 间距 ===== */
+$spacing-xs: 8rpx;
+$spacing-sm: 16rpx;
+$spacing-md: 24rpx;
+$spacing-lg: 32rpx;
+$spacing-xl: 48rpx;
+
+/* ===== 圆角 ===== */
+$radius-sm: 8rpx;
+$radius-md: 16rpx;
+$radius-lg: 24rpx;
+$radius-round: 50%;
+
+/* ===== 字体大小 ===== */
+$font-xs: 22rpx;
+$font-sm: 24rpx;
+$font-md: 28rpx;
+$font-lg: 32rpx;
+$font-xl: 36rpx;
+$font-xxl: 48rpx;
+
+/* ===== 阴影 ===== */
+$shadow-card: 0 2rpx 12rpx rgba(0, 0, 0, 0.06);
+$shadow-popup: 0 -4rpx 20rpx rgba(0, 0, 0, 0.1);
+
+/* ===== Mixin：一行省略 ===== */
+@mixin text-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ===== Mixin：卡片容器 ===== */
+@mixin card {
+  background: $card-bg;
+  border-radius: $radius-md;
+  padding: $spacing-md;
+  box-shadow: $shadow-card;
+}

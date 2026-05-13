@@ -1,0 +1,101 @@
+# ========================================
+# 生产环境 Docker Compose 配置
+#
+# 包含：FastAPI + MySQL + Redis + Nginx + SSL 证书自动续期
+#
+# 部署前准备：
+#   1. 修改 .env.prod 中的密码和密钥
+#   2. 修改 nginx.prod.conf 中的域名
+#   3. 确保域名已解析到服务器 IP
+# ========================================
+
+version: "3.8"
+
+services:
+  # ------- FastAPI 应用 -------
+  api:
+    build: .
+    container_name: calorie-api
+    expose:
+      - "8000"
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: ${DB_USER:-calorie}
+      DB_PASSWORD: ${DB_PASSWORD:-calorie123}
+      DB_NAME: ${DB_NAME:-calorie_tracker}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: ${JWT_SECRET}
+      WECHAT_APPID: ${WECHAT_APPID}
+      WECHAT_SECRET: ${WECHAT_SECRET}
+      DEBUG: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+    volumes:
+      - ./seed_data:/app/seed_data
+
+  # ------- MySQL 数据库 -------
+  db:
+    image: mysql:8.0
+    container_name: calorie-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root123}
+      MYSQL_DATABASE: ${DB_NAME:-calorie_tracker}
+      MYSQL_USER: ${DB_USER:-calorie}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-calorie123}
+    expose:
+      - "3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --innodb-buffer-pool-size=256M --max-connections=50 --performance-schema=OFF
+    deploy:
+      resources:
+        limits:
+          memory: 700M
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-root123}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ------- Redis 缓存 -------
+  redis:
+    image: redis:7-alpine
+    container_name: calorie-redis
+    expose:
+      - "6379"
+    restart: unless-stopped
+
+  # ------- Nginx 反向代理 + SSL -------
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: calorie-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.prod.conf:/etc/nginx/nginx.conf:ro
+      - ./certbot/www:/var/www/certbot:ro
+      - ./certbot/conf:/etc/letsencrypt
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  # ------- Certbot SSL 证书自动管理 -------
+  certbot:
+    image: certbot/certbot:latest
+    container_name: calorie-certbot
+    volumes:
+      - ./certbot/www:/var/www/certbot
+      - ./certbot/conf:/etc/letsencrypt
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+    restart: unless-stopped
+
+volumes:
+  mysql_data:

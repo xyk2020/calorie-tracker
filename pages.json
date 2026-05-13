@@ -1,0 +1,100 @@
+// ========================================
+// pages.json - uni-app 页面路由和导航配置
+//
+// 定义所有页面的路径、Tab Bar 和窗口样式。
+// uni-app 通过此文件自动生成各平台的路由和导航。
+// ========================================
+{
+  // ---------- 全局窗口样式 ----------
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "热量记录",
+    "navigationBarBackgroundColor": "#4CAF50",
+    "backgroundColor": "#F5F5F5"
+  },
+
+  // ---------- 页面路径列表 ----------
+  // 数组第一项为应用入口页
+  "pages": [
+    {
+      "path": "pages/dashboard/dashboard",
+      "style": {
+        "navigationBarTitleText": "仪表盘"
+      }
+    },
+    {
+      "path": "pages/diet/diet",
+      "style": {
+        "navigationBarTitleText": "饮食记录"
+      }
+    },
+    {
+      "path": "pages/exercise/exercise",
+      "style": {
+        "navigationBarTitleText": "运动记录"
+      }
+    },
+    {
+      "path": "pages/profile/profile",
+      "style": {
+        "navigationBarTitleText": "我的"
+      }
+    },
+    {
+      "path": "pages/diet-search/diet-search",
+      "style": {
+        "navigationBarTitleText": "搜索食物"
+      }
+    },
+    {
+      "path": "pages/exercise-search/exercise-search",
+      "style": {
+        "navigationBarTitleText": "搜索运动"
+      }
+    },
+    {
+      "path": "pages/weight-log/weight-log",
+      "style": {
+        "navigationBarTitleText": "体重记录"
+      }
+    },
+    {
+      "path": "pages/analysis/analysis",
+      "style": {
+        "navigationBarTitleText": "数据分析"
+      }
+    },
+    {
+      "path": "pages/settings/settings",
+      "style": {
+        "navigationBarTitleText": "设置"
+      }
+    }
+  ],
+
+  // ---------- 底部 Tab Bar ----------
+  "tabBar": {
+    "color": "#999999",
+    "selectedColor": "#4CAF50",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/dashboard/dashboard",
+        "text": "仪表盘"
+      },
+      {
+        "pagePath": "pages/diet/diet",
+        "text": "饮食"
+      },
+      {
+        "pagePath": "pages/exercise/exercise",
+        "text": "运动"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "我的"
+      }
+    ]
+  }
+}

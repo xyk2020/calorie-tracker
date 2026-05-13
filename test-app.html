@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>热量记录 · CalorieTracker</title>
+<script src="https://unpkg.com/vue@3.4.21/dist/vue.global.prod.js"></script>
+<style>
+:root {
+  --blue:#007AFF; --green:#34C759; --orange:#FF9500; --red:#FF3B30;
+  --pink:#FF2D55; --purple:#AF52DE; --teal:#5AC8FA; --yellow:#FFCC00;
+  --bg:#F2F2F7; --card:#FFFFFF; --sep:#E5E5EA;
+  --text:#1C1C1E; --text2:#8E8E93; --text3:#C7C7CC;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:-apple-system,BlinkMacSystemFont,'SF Pro','Helvetica Neue',sans-serif; background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased; }
+#app { max-width:430px; margin:0 auto; height:100vh; display:flex; flex-direction:column; position:relative; overflow:hidden; }
+
+/* Header */
+.app-header { padding:10px 16px; display:flex; justify-content:space-between; align-items:center; flex-shrink:0; background:var(--bg); }
+.app-logo { font-size:18px; font-weight:700; }
+
+/* Scrollable body area */
+.app-body { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+
+/* Tab Bar */
+.tab-bar {
+  flex-shrink:0; display:flex; background:rgba(249,249,249,0.94);
+  backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+  border-top:0.5px solid var(--sep); z-index:100;
+  padding-bottom:env(safe-area-inset-bottom,8px);
+}
+.tab-item { flex:1; text-align:center; padding:6px 0 2px; font-size:10px; font-weight:500; color:var(--text2); cursor:pointer; }
+.tab-item.active { color:var(--blue); }
+.tab-icon { font-size:22px; display:block; margin-bottom:1px; }
+
+/* Cards */
+.card { background:var(--card); border-radius:16px; padding:16px; margin:0 12px 10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); }
+h2 { font-size:20px; font-weight:700; letter-spacing:-0.2px; }
+h3 { font-size:16px; font-weight:600; }
+.section-label { font-size:12px; font-weight:600; color:var(--text2); text-transform:uppercase; letter-spacing:0.3px; padding:14px 12px 4px; display:block; }
+
+/* Buttons */
+.btn {
+  display:inline-flex; align-items:center; justify-content:center; gap:4px;
+  padding:10px 20px; border-radius:20px; font-size:14px; font-weight:600; border:none;
+  cursor:pointer; transition:all 0.15s;
+}
+.btn:active { transform:scale(0.96); opacity:0.8; }
+.btn-primary { background:var(--blue); color:#fff; }
+.btn-green { background:var(--green); color:#fff; }
+.btn-orange { background:var(--orange); color:#fff; }
+.btn-red { background:var(--red); color:#fff; }
+.btn-ghost { background:rgba(0,122,255,0.08); color:var(--blue); }
+.btn-sm { padding:5px 12px; font-size:12px; border-radius:16px; }
+.btn-icon { width:48px; height:48px; border-radius:50%; font-size:22px; padding:0; box-shadow:0 4px 12px rgba(0,0,0,0.15); }
+
+/* FAB */
+.fab { position:fixed; bottom:100px; right:calc(50% - 200px); width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:28px; color:#fff; box-shadow:0 4px 16px rgba(0,0,0,0.18); cursor:pointer; z-index:50; border:none; transition:all 0.2s; }
+@media(min-width:430px) { .fab { right:calc(50% - 195px); } }
+@media(max-width:430px) { .fab { right:16px; } }
+.fab:active { transform:scale(0.9); }
+.fab-green { background:var(--green); }
+.fab-orange { background:var(--orange); }
+
+/* Inputs */
+input, select { width:100%; padding:10px 12px; border:1.5px solid var(--sep); border-radius:12px; font-size:14px; background:var(--card); outline:none; }
+input:focus, select:focus { border-color:var(--blue); }
+
+/* Segmented */
+.segmented { display:flex; background:rgba(118,118,128,0.12); border-radius:10px; padding:2px; margin:0 12px 8px; }
+.seg-item { flex:1; text-align:center; padding:6px 0; font-size:12px; font-weight:500; border-radius:8px; cursor:pointer; color:var(--text); }
+.seg-item.active { background:var(--card); box-shadow:0 1px 3px rgba(0,0,0,0.08); font-weight:600; }
+
+/* Cat chips */
+.cat-scroll { display:flex; gap:6px; padding:4px 12px 8px; overflow-x:auto; white-space:nowrap; -webkit-overflow-scrolling:touch; flex-shrink:0; }
+.cat-scroll::-webkit-scrollbar { display:none; }
+.cat-chip {
+  display:inline-flex; align-items:center; gap:3px; padding:5px 12px; border-radius:16px;
+  font-size:12px; background:var(--card); box-shadow:0 1px 3px rgba(0,0,0,0.04);
+  cursor:pointer; border:1.5px solid transparent; flex-shrink:0;
+}
+.cat-chip.active { border-color:var(--blue); background:rgba(0,122,255,0.06); }
+.cat-icon { font-size:14px; }
+
+/* Stat */
+.stat-row { display:flex; justify-content:space-around; }
+.stat-item { text-align:center; }
+.stat-val { font-size:22px; font-weight:700; display:block; }
+.stat-lbl { font-size:10px; color:var(--text2); margin-top:2px; }
+
+/* Progress bar */
+.progress-bar { height:7px; background:rgba(120,120,128,0.14); border-radius:4px; overflow:hidden; }
+.progress-fill { height:100%; border-radius:4px; transition:width 0.5s cubic-bezier(0.16,1,0.3,1); }
+
+/* Record card */
+.rec-card { background:var(--card); border-radius:14px; padding:12px 14px; margin:0 12px 8px; box-shadow:0 1px 3px rgba(0,0,0,0.04); display:flex; align-items:center; gap:10px; }
+.rec-icon { width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; }
+.rec-info { flex:1; min-width:0; }
+.rec-name { font-size:14px; font-weight:600; }
+.rec-meta { font-size:11px; color:var(--text2); }
+.rec-right { text-align:right; flex-shrink:0; }
+.rec-cal { font-size:15px; font-weight:700; }
+.rec-detail { font-size:10px; color:var(--text2); }
+
+/* Water */
+.water-row { display:flex; gap:4px; flex-wrap:wrap; }
+.water-dot { width:30px; height:30px; border-radius:50%; border:2px solid var(--sep); cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:13px; }
+.water-dot.filled { border-color:var(--teal); background:rgba(90,200,250,0.1); }
+
+/* Ring chart */
+.ring-wrap { text-align:center; padding:10px 0; }
+.ring-num { font-size:52px; font-weight:800; letter-spacing:-1px; }
+.ring-label { font-size:13px; color:var(--text2); }
+.ring-bar-bg { height:12px; background:rgba(120,120,128,0.15); border-radius:6px; overflow:hidden; margin:10px 40px 4px; }
+.ring-bar-fill { height:100%; border-radius:6px; transition:width 0.5s cubic-bezier(0.16,1,0.3,1); }
+
+/* Bottom sheet */
+.sheet-mask { position:fixed; inset:0; background:rgba(0,0,0,0.4); z-index:200; backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); display:flex; align-items:flex-end; animation:fadeIn 0.2s; }
+.sheet { width:100%; max-width:430px; margin:0 auto; background:var(--card); border-radius:20px 20px 0 0; max-height:82vh; display:flex; flex-direction:column; animation:slideUp 0.28s cubic-bezier(0.16,1,0.3,1); }
+.sheet-handle { width:36px; height:5px; background:var(--text3); border-radius:3px; margin:8px auto 0; }
+.sheet-header { padding:12px 16px; border-bottom:1px solid var(--sep); }
+.sheet-body { flex:1; overflow-y:auto; padding:8px 16px 16px; }
+.sheet-footer { padding:12px 16px; border-top:1px solid var(--sep); }
+
+/* Quick tags */
+.quick-tags { display:flex; gap:6px; flex-wrap:wrap; }
+.quick-tag {
+  display:inline-flex; align-items:center; gap:3px; padding:6px 12px; border-radius:16px;
+  font-size:12px; background:var(--card); box-shadow:0 1px 3px rgba(0,0,0,0.04); cursor:pointer;
+}
+
+/* Macro row */
+.macro-row { margin-bottom:8px; }
+.macro-hd { display:flex; justify-content:space-between; margin-bottom:4px; font-size:12px; }
+.macro-name { color:var(--text2); }
+.macro-val { font-weight:600; }
+.hint { font-weight:400; color:var(--text2); }
+
+/* Data pill */
+.data-pill { display:inline-block; padding:5px 12px; border-radius:16px; font-size:12px; background:rgba(0,0,0,0.04); font-weight:500; }
+.data-pill.green { background:rgba(52,199,89,0.1); color:var(--green); }
+
+/* Profile hero */
+.profile-hero { padding:20px; }
+.avatar-ring { width:56px; height:56px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:28px; flex-shrink:0; }
+.hero-stat { font-size:24px; font-weight:700; }
+.hero-stat small { font-size:11px; font-weight:400; color:var(--text2); }
+.hero-target { border-top:1px solid var(--sep); padding-top:12px; }
+.hero-kcal { font-size:20px; font-weight:700; color:var(--green); }
+.hero-kcal small { font-size:11px; font-weight:400; }
+
+/* Report cards */
+.report-card { padding:16px; }
+.report-hero { padding:8px 0; }
+.report-big-num { font-size:42px; font-weight:800; letter-spacing:-1px; }
+.report-big-num.green { color:var(--green); }
+.report-big-num.orange { color:var(--orange); }
+.report-big-num.red { color:var(--red); }
+.report-vs { font-size:13px; color:var(--text3); }
+.report-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.report-cell { text-align:center; padding:10px 4px; background:rgba(0,0,0,0.02); border-radius:10px; }
+.r-num { font-size:20px; font-weight:700; display:block; }
+.r-num.green { color:var(--green); } .r-num.red { color:var(--red); } .r-num.orange { color:var(--orange); }
+.r-lbl { font-size:10px; color:var(--text2); }
+.green-bar { background:var(--green); }
+
+/* Week chart */
+.week-chart { padding:8px 0; }
+.week-bars { display:flex; gap:3px; align-items:flex-end; height:90px; padding:0 4px; }
+.week-bar-bg { flex:1; height:90px; background:rgba(120,120,128,0.06); border-radius:4px 4px 0 0; position:relative; }
+.week-bar-fill { position:absolute; bottom:0; width:100%; border-radius:4px 4px 0 0; background:linear-gradient(180deg, #5AC8FA, #34C759); min-height:2px; transition:height 0.4s; }
+
+/* Weight mini list */
+.weight-mini-list { display:flex; gap:8px; overflow-x:auto; }
+.weight-mini-list > div { flex-shrink:0; padding:8px 12px; background:rgba(0,0,0,0.02); border-radius:10px; min-width:100px; }
+
+/* Tip card */
+.tip-card { background:linear-gradient(135deg,#E8F5E9,#E3F2FD); border-radius:14px; padding:14px; margin:0 12px 10px; }
+.tip-text { font-size:12px; color:#555; line-height:1.6; }
+.tip-title { font-size:13px; font-weight:700; margin-bottom:4px; display:block; }
+
+/* Meal dist bars */
+.meal-dist { display:flex; gap:3px; align-items:flex-end; height:60px; padding:0 4px; }
+.meal-col { flex:1; border-radius:6px 6px 0 0; position:relative; min-height:4px; transition:height 0.4s; }
+.meal-col-label { text-align:center; font-size:10px; color:var(--text2); margin-top:4px; }
+
+/* Goal card */
+.goal-card { background:linear-gradient(135deg,#FFF3E0,#FFF8E1); }
+
+/* Animations */
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+@keyframes slideUp { from{transform:translateY(100%)} to{transform:translateY(0)} }
+
+/* Utils */
+.text-green { color:var(--green); } .text-orange { color:var(--orange); } .text-red { color:var(--red); } .text-blue { color:var(--blue); }
+.text2 { color:var(--text2); } .text-center { text-align:center; }
+.f11 { font-size:11px; } .f13 { font-size:13px; }
+.flex-row { display:flex; align-items:center; }
+.flex-between { display:flex; justify-content:space-between; align-items:center; }
+.gap8 { gap:8px; } .gap12 { gap:12px; }
+.mt4 { margin-top:4px; } .mt8 { margin-top:8px; } .mt12 { margin-top:12px; }
+.mb8 { margin-bottom:8px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- LOGIN -->
+  <div v-if="!loggedIn" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;padding:44px;text-align:center;">
+    <div style="width:80px;height:80px;border-radius:22px;background:linear-gradient(135deg,#34C759,#5AC8FA);display:flex;align-items:center;justify-content:center;font-size:40px;margin-bottom:24px;">🔥</div>
+    <h1 style="font-size:28px;margin-bottom:4px;">热量记录</h1>
+    <p class="text2" style="font-size:15px;margin-bottom:40px;">CalorieTracker</p>
+    <button class="btn btn-primary" @click="login" style="width:220px;padding:14px;">开始使用</button>
+    <p class="text2 f13 mt12" v-if="!apiError">本地测试模式 · 一键登录</p>
+    <p class="text-red f13 mt12" v-if="apiError">{{ apiError }}</p>
+  </div>
+
+  <!-- MAIN APP -->
+  <template v-if="loggedIn">
+    <div class="app-header">
+      <span class="app-logo">🔥 热量记录</span>
+      <span class="f11 text2">#{{ profile.id }}</span>
+    </div>
+
+    <div class="app-body">
+      <!-- ============ DASHBOARD ============ -->
+      <div v-if="tab==='dashboard'">
+        <!-- Calorie Hero -->
+        <div class="card" style="background:linear-gradient(135deg,#34C759,#30D158);color:#fff;text-align:center;">
+          <div class="ring-wrap">
+            <span class="ring-num" style="color:#fff;">{{ Math.round(summary.calories_in) }}</span>
+            <div class="ring-label" style="color:rgba(255,255,255,0.8);">/ {{ profile.daily_calorie_target }} kcal 已摄入</div>
+            <div class="ring-bar-bg" style="background:rgba(255,255,255,0.2);">
+              <div class="ring-bar-fill" :style="{width:calPct+'%',background:calPct>=100?'#FF3B30':calPct>=80?'#FF9500':'rgba(255,255,255,0.7)'}"></div>
+            </div>
+            <div class="f11" style="opacity:0.9;">{{ calStatus }}</div>
+          </div>
+          <div class="stat-row" style="border-top:1px solid rgba(255,255,255,0.12);padding-top:12px;">
+            <div class="stat-item"><span class="stat-val" style="color:rgba(255,255,255,0.95);"> {{ Math.round(summary.calories_out) }}</span><span class="stat-lbl" style="color:rgba(255,255,255,0.7);">运动消耗</span></div>
+            <div class="stat-item"><span class="stat-val" :style="{color:remainCal<0?'#FFCDD2':remainCal<200?'#FFE0B2':'rgba(255,255,255,0.95)'}">{{ remainCal }}</span><span class="stat-lbl" style="color:rgba(255,255,255,0.7);">剩余预算</span></div>
+            <div class="stat-item"><span class="stat-val" style="color:rgba(255,255,255,0.95);"> {{ Math.round(summary.bmr) }}</span><span class="stat-lbl" style="color:rgba(255,255,255,0.7);">基础代谢</span></div>
+          </div>
+        </div>
+
+        <!-- Macros -->
+        <div class="card" v-if="profile.protein_target>0">
+          <h3 class="mb8">营养素</h3>
+          <div v-for="m in macros" :key="m.name" class="macro-row">
+            <div class="macro-hd"><span class="macro-name">{{ m.name }}</span><span class="macro-val">{{ Math.round(m.current) }}<span class="hint"> / {{ Math.round(m.target) }}g</span></span></div>
+            <div class="progress-bar"><div class="progress-fill" :style="{width:m.pct+'%',background:m.color}"></div></div>
+          </div>
+        </div>
+
+        <!-- BMR + Calorie Flow -->
+        <div class="card">
+          <h3 class="mb8">📐 热量计算过程</h3>
+          <div style="font-size:11px;color:var(--text2);line-height:1.8;">
+            <div class="flex-between"><span>基础代谢 (Mifflin-St Jeor)</span><span style="font-weight:600;">{{ bmrFormula }}</span></div>
+            <div class="flex-between"><span>BMR × 活动系数 ({{ editProfile.activityLevel }})</span><span style="font-weight:600;">{{ Math.round(bmrCalc * editProfile.activityLevel) }} kcal</span></div>
+            <div class="flex-between" style="color:var(--green);"><span>{{ goalAdjustLabel }}</span><span style="font-weight:600;">{{ editProfile.goal==='lose'?'-500':editProfile.goal==='gain'?'+300':'±0' }} kcal</span></div>
+            <div style="border-top:1px solid var(--sep);margin:6px 0;"></div>
+            <div class="flex-between"><span style="font-size:13px;font-weight:700;">每日推荐摄入</span><span style="font-size:16px;font-weight:700;color:var(--green);">{{ profile.daily_calorie_target }} kcal</span></div>
+          </div>
+        </div>
+
+        <!-- Water + Meal Distribution side by side -->
+        <div class="flex-row gap8" style="padding:0 12px;margin-bottom:10px;">
+          <div class="card" style="flex:1;margin:0;">
+            <h3 class="mb8">💧 饮水</h3>
+            <div style="font-size:28px;font-weight:700;">{{ waterCount }}<span style="font-size:14px;color:var(--text2);">/8 杯</span></div>
+            <div class="water-row mt8">
+              <div v-for="i in 8" :key="i" class="water-dot" :class="{filled:i<=waterCount}" @click="waterCount=Math.max(0,i===waterCount?i-1:i)">
+                {{ i<=waterCount?'💧':'' }}
+              </div>
+            </div>
+          </div>
+          <div class="card" style="flex:1;margin:0;">
+            <h3 class="mb8">🍽️ 餐次分布</h3>
+            <div class="meal-dist">
+              <div v-for="m in mealDist" :key="m.name" class="meal-col" :style="{height:m.pct+'%',background:m.color}"></div>
+            </div>
+            <div style="display:flex;text-align:center;margin-top:4px;">
+              <div v-for="m in mealDist" :key="m.name" style="flex:1;font-size:10px;color:var(--text2);">{{ m.name }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tips -->
+        <div class="tip-card" v-if="summary.calories_in===0">
+          <span class="tip-title">💡 开始记录</span>
+          <div class="tip-text">还没有今日记录。点击下方 + 按钮添加第一顿饮食或运动吧。</div>
+        </div>
+        <div class="tip-card" v-else-if="calPct>=90">
+          <span class="tip-title">⚠️ 热量预警</span>
+          <div class="tip-text">今日已摄入 {{ calPct }}%，建议接下来选择低热量食物如蔬菜、鸡胸肉。</div>
+        </div>
+        <div class="tip-card" v-else>
+          <span class="tip-title">📊 今日小结</span>
+          <div class="tip-text">
+            已消耗 {{ Math.round(summary.calories_out) }} kcal，净摄入 {{ Math.round(summary.calories_in - summary.calories_out) }} kcal。{{ summary.exercise_minutes>0 ? '继续加油！' : '记得运动哦～' }}
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ DIET ============ -->
+      <div v-if="tab==='diet'">
+        <div class="flex-between" style="padding:6px 12px;">
+          <button class="btn btn-ghost btn-sm" @click="changeDate(-1)">‹</button>
+          <span style="font-weight:600;font-size:15px;">{{ dietDateLabel }}</span>
+          <button class="btn btn-ghost btn-sm" @click="changeDate(1)">›</button>
+        </div>
+        <div class="segmented">
+          <div v-for="m in [{k:'',l:'全部'},{k:'breakfast',l:'早'},{k:'lunch',l:'午'},{k:'dinner',l:'晚'},{k:'snack',l:'加'}]" :key="m.k"
+            class="seg-item" :class="{active:dietMeal===m.k}" @click="dietMeal=m.k">{{ m.l }}</div>
+        </div>
+        <div class="card" style="text-align:center;">
+          <div class="stat-row">
+            <div class="stat-item"><span class="stat-val text-green">{{ dietSummary.calories }}</span><span class="stat-lbl">热量</span></div>
+            <div class="stat-item"><span class="stat-val text-orange">{{ dietSummary.protein }}g</span><span class="stat-lbl">蛋白</span></div>
+            <div class="stat-item"><span class="stat-val">{{ dietSummary.fat }}g</span><span class="stat-lbl">脂肪</span></div>
+            <div class="stat-item"><span class="stat-val">{{ dietSummary.carbs }}g</span><span class="stat-lbl">碳水</span></div>
+          </div>
+        </div>
+
+        <div v-for="r in filteredDiets" :key="r.id" class="rec-card">
+          <div class="rec-icon" :style="{background:foodIconBg(r.food_name)}">{{ foodCatIcon(foodCatName(r.food_name)) }}</div>
+          <div class="rec-info"><div class="rec-name">{{ r.food_name }}</div><div class="rec-meta">{{ r.amount }}{{ r.unit }} · {{ mealLabel(r.meal_type) }}</div></div>
+          <div class="rec-right"><div class="rec-cal">{{ r.calories }} kcal</div><div class="rec-detail">P{{r.protein}} F{{r.fat}} C{{r.carbs}}</div></div>
+        </div>
+        <div v-if="filteredDiets.length===0" class="text-center text2" style="padding:50px 0;">
+          <div style="font-size:40px;margin-bottom:8px;">🍽️</div>
+          <div class="f13">还没有饮食记录</div>
+          <div class="f11 mt4">点击右下角 + 开始记录</div>
+        </div>
+
+        <!-- FAB -->
+        <button class="fab fab-green" @click="openDietSheet">+</button>
+      </div>
+
+      <!-- ============ EXERCISE ============ -->
+      <div v-if="tab==='exercise'">
+        <div class="flex-between" style="padding:6px 12px;">
+          <button class="btn btn-ghost btn-sm" @click="changeDate(-1)">‹</button>
+          <span style="font-weight:600;font-size:15px;">{{ dietDateLabel }}</span>
+          <button class="btn btn-ghost btn-sm" @click="changeDate(1)">›</button>
+        </div>
+        <div class="card" style="text-align:center;">
+          <div class="stat-row">
+            <div class="stat-item"><span class="stat-val text-orange">{{ exSummary.calories }}</span><span class="stat-lbl">消耗 kcal</span></div>
+            <div class="stat-item"><span class="stat-val">{{ exSummary.duration }}</span><span class="stat-lbl">时长 分</span></div>
+            <div class="stat-item"><span class="stat-val">{{ exSummary.count }}</span><span class="stat-lbl">次数</span></div>
+          </div>
+        </div>
+
+        <!-- Weekly exercise goal card -->
+        <div class="goal-card card">
+          <h3 class="mb8">🎯 本周运动目标</h3>
+          <div class="flex-between mb8"><span class="f13">运动时长</span><span class="f13"><b>{{ weekly.total_exercise_minutes || 0 }}</b> / 150 分钟</span></div>
+          <div class="progress-bar"><div class="progress-fill" style="background:var(--orange);" :style="{width:Math.min(100,(weekly.total_exercise_minutes||0)/150*100)+'%'}"></div></div>
+          <div class="f11 text2 mt4">WHO 建议每周 150 分钟中等强度运动</div>
+        </div>
+
+        <div v-for="r in exRecords" :key="r.id" class="rec-card">
+          <div class="rec-icon" :style="{background:exCatBg(exCatName(r.exercise_name))}">{{ exIcon(r.exercise_name) }}</div>
+          <div class="rec-info"><div class="rec-name">{{ r.exercise_name }}</div><div class="rec-meta">{{ r.duration }} 分钟 · MET {{ r.met }}</div></div>
+          <div class="rec-right"><div class="rec-cal text-orange">{{ r.calories }} kcal</div></div>
+        </div>
+        <div v-if="exRecords.length===0" class="text-center text2" style="padding:50px 0;">
+          <div style="font-size:40px;margin-bottom:8px;">🏃</div>
+          <div class="f13">还没有运动记录</div>
+          <div class="f11 mt4">点击右下角 + 开始记录</div>
+        </div>
+
+        <button class="fab fab-orange" @click="openExSheet">+</button>
+      </div>
+
+      <!-- ============ PROFILE ============ -->
+      <div v-if="tab==='profile'">
+        <!-- Body Data Card - Clean Display -->
+        <div class="card profile-hero">
+          <div class="flex-row gap12">
+            <div class="avatar-ring" :style="{background: goalColor(editProfile.goal)}">{{ goalEmoji(editProfile.goal) }}</div>
+            <div style="flex:1;">
+              <div class="flex-between"><h3>我的数据</h3><button class="btn btn-ghost btn-sm" @click="showEditProfile=true">编辑</button></div>
+              <div class="flex-row mt4" style="gap:16px;">
+                <span class="hero-stat">{{ editProfile.currentWeight }}<small> kg</small></span>
+                <span class="hero-stat">{{ editProfile.height }}<small> cm</small></span>
+                <span class="hero-stat">{{ editProfile.age }}<small> 岁</small></span>
+              </div>
+            </div>
+          </div>
+          <div class="flex-row mt12" style="gap:8px;">
+            <div class="data-pill">{{ editProfile.gender==='male'?'♂ 男':'♀ 女' }}</div>
+            <div class="data-pill green">{{ goalShort(editProfile.goal) }}</div>
+            <div class="data-pill">{{ activityShort(editProfile.activityLevel) }}</div>
+          </div>
+          <div class="hero-target mt12">
+            <div class="flex-between"><span>每日热量目标</span><span class="hero-kcal">{{ profile.daily_calorie_target }}<small> kcal</small></span></div>
+            <div class="flex-between f13 text2 mt4"><span>BMR {{ Math.round(summary.bmr) }} kcal · {{ goalAdjustLabel }}</span><span>P{{ profile.protein_target||0 }} F{{ profile.fat_target||0 }} C{{ profile.carbs_target||0 }}g</span></div>
+          </div>
+        </div>
+
+        <!-- ===== Statistics ===== -->
+        <div class="section-label">📊 统计报告</div>
+        <div class="segmented">
+          <div class="seg-item" :class="{active:reportPeriod==='day'}" @click="reportPeriod='day'">📅 日</div>
+          <div class="seg-item" :class="{active:reportPeriod==='week'}" @click="reportPeriod='week';loadWeekly()">📈 周</div>
+          <div class="seg-item" :class="{active:reportPeriod==='month'}" @click="reportPeriod='month';loadMonthly()">📊 月</div>
+        </div>
+
+        <!-- Daily -->
+        <div v-if="reportPeriod==='day'" class="card report-card">
+          <div class="report-hero flex-between">
+            <span class="report-big-num green">{{ Math.round(summary.calories_in) }}</span>
+            <span class="report-vs">VS</span>
+            <span class="report-big-num orange">{{ Math.round(summary.calories_out) }}</span>
+          </div>
+          <div class="text-center f11 text2 mb12">摄入 vs 消耗 (kcal)</div>
+          <div class="progress-bar mb12"><div class="progress-fill green-bar" :style="{width:Math.min(100,summary.calories_in/Math.max(1,summary.calories_out)*100)+'%'}"></div></div>
+          <div class="report-grid">
+            <div class="report-cell"><span class="r-num">{{ Math.round(summary.protein_total) }}</span><span class="r-lbl">蛋白质 g</span></div>
+            <div class="report-cell"><span class="r-num">{{ Math.round(summary.fat_total) }}</span><span class="r-lbl">脂肪 g</span></div>
+            <div class="report-cell"><span class="r-num">{{ Math.round(summary.carbs_total) }}</span><span class="r-lbl">碳水 g</span></div>
+            <div class="report-cell"><span class="r-num">{{ summary.exercise_minutes }}</span><span class="r-lbl">运动 分钟</span></div>
+            <div class="report-cell"><span class="r-num">{{ Math.round(summary.bmr) }}</span><span class="r-lbl">BMR kcal</span></div>
+            <div class="report-cell"><span class="r-num" :class="summary.net_calories>0?'red':'green'">{{ Math.round(summary.net_calories) }}</span><span class="r-lbl">净热量差</span></div>
+          </div>
+        </div>
+
+        <!-- Weekly -->
+        <div v-if="reportPeriod==='week'" class="card report-card" v-show="weekly.week_start">
+          <div class="report-hero flex-row" style="justify-content:space-around;">
+            <div class="text-center"><span class="report-big-num green">{{ Math.round(weekly.avg_calories_in) }}</span><div class="f11 text2">日均摄入</div></div>
+            <div class="text-center"><span class="report-big-num orange">{{ Math.round(weekly.avg_calories_out) }}</span><div class="f11 text2">日均消耗</div></div>
+            <div class="text-center"><span class="report-big-num" :class="weekly.avg_net_calories>0?'red':'green'">{{ Math.round(weekly.avg_net_calories) }}</span><div class="f11 text2">日均净值</div></div>
+          </div>
+          <!-- Week bars -->
+          <div class="week-chart mt12">
+            <div class="f11 text2 mb8">7日摄入趋势 (kcal)</div>
+            <div class="week-bars">
+              <div v-for="(d,i) in (weekly.daily_items||[])" :key="i" style="flex:1;text-align:center;">
+                <div class="week-bar-bg"><div class="week-bar-fill" :style="{height:weekBarH(d.calories_in)+'%'}"></div></div>
+                <div class="f11 text2 mt4">{{ dayShort(i) }}</div>
+                <div class="f11" style="font-weight:600;">{{ Math.round(d.calories_in) }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="report-grid mt12">
+            <div class="report-cell"><span class="r-num">{{ Math.round(weekly.avg_protein) }}</span><span class="r-lbl">日均蛋白 g</span></div>
+            <div class="report-cell"><span class="r-num">{{ Math.round(weekly.avg_fat) }}</span><span class="r-lbl">日均脂肪 g</span></div>
+            <div class="report-cell"><span class="r-num">{{ Math.round(weekly.avg_carbs) }}</span><span class="r-lbl">日均碳水 g</span></div>
+            <div class="report-cell"><span class="r-num">{{ weekly.total_exercise_minutes }}</span><span class="r-lbl">运动 分钟</span></div>
+            <div class="report-cell"><span class="r-num" :class="(weekly.weight_change||0)<0?'green':'orange'">{{ weekly.weight_change>0?'+':'' }}{{ weekly.weight_change||0 }}</span><span class="r-lbl">体重变化 kg</span></div>
+            <div class="report-cell"><span class="r-num">{{ weekly.goal_days||0 }}/{{ weekly.total_days||7 }}</span><span class="r-lbl">达标天数</span></div>
+          </div>
+        </div>
+        <div v-if="reportPeriod==='week' && !weekly.week_start" class="card text-center text2" style="padding:40px;"><div style="font-size:32px;margin-bottom:8px;">📈</div>加载本周数据中...</div>
+
+        <!-- Monthly -->
+        <div v-if="reportPeriod==='month'" class="card report-card" v-show="monthly.month_start">
+          <div class="report-hero flex-row" style="justify-content:space-around;">
+            <div class="text-center"><span class="report-big-num green">{{ Math.round(monthly.avg_calories_in) }}</span><div class="f11 text2">日均摄入</div></div>
+            <div class="text-center"><span class="report-big-num orange">{{ Math.round(monthly.avg_calories_out) }}</span><div class="f11 text2">日均消耗</div></div>
+            <div class="text-center"><span class="report-big-num">{{ Math.round(monthly.avg_net_calories||0) }}</span><div class="f11 text2">日均净值</div></div>
+          </div>
+          <div class="report-grid mt12">
+            <div class="report-cell"><span class="r-num">{{ Math.round(monthly.avg_protein) }}</span><span class="r-lbl">日均蛋白 g</span></div>
+            <div class="report-cell"><span class="r-num">{{ Math.round(monthly.avg_fat) }}</span><span class="r-lbl">日均脂肪 g</span></div>
+            <div class="report-cell"><span class="r-num">{{ Math.round(monthly.avg_carbs) }}</span><span class="r-lbl">日均碳水 g</span></div>
+            <div class="report-cell"><span class="r-num">{{ monthly.total_exercise_minutes||0 }}</span><span class="r-lbl">本月运动 分钟</span></div>
+            <div class="report-cell"><span class="r-num" :class="(monthly.weight_change||0)<0?'green':'orange'">{{ (monthly.weight_change||0)>0?'+':'' }}{{ monthly.weight_change||0 }}</span><span class="r-lbl">体重变化 kg</span></div>
+            <div class="report-cell"><span class="r-num">{{ monthly.goal_days||0 }}/{{ monthly.total_days||30 }}</span><span class="r-lbl">达标天数</span></div>
+          </div>
+        </div>
+        <div v-if="reportPeriod==='month' && !monthly.month_start" class="card text-center text2" style="padding:40px;"><div style="font-size:32px;margin-bottom:8px;">📊</div>加载本月数据中...</div>
+
+        <div class="section-label">设置</div>
+        <div class="card" style="margin-bottom:20px;">
+          <div class="flex-between rec-card" style="margin:0;padding:12px 0;border-bottom:1px solid var(--sep);" @click="loadAll()">
+            <span>🔄 刷新数据</span><span class="text2">›</span>
+          </div>
+          <div class="flex-between rec-card" style="margin:0;padding:12px 0;">
+            <span>⚙️ 应用设置</span><span class="text2">›</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab Bar -->
+    <div class="tab-bar">
+      <div v-for="t in tabs" :key="t.key" class="tab-item" :class="{active:tab===t.key}" @click="switchTab(t.key)">
+        <span class="tab-icon">{{ t.icon }}</span>{{ t.label }}
+      </div>
+    </div>
+
+    <!-- ============ DIET SHEET ============ -->
+    <div class="sheet-mask" v-if="showDiet" @click.self="showDiet=false">
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div class="flex-between"><h3>添加食物</h3><button class="btn btn-ghost btn-sm" @click="showDiet=false">取消</button></div>
+          <input v-model="foodSearch" class="mt8" placeholder="搜索食物..." @keyup.enter="searchFoods" autofocus>
+        </div>
+        <div class="cat-scroll">
+          <div v-for="c in foodCats" :key="c.name" class="cat-chip" :class="{active:foodCat===c.name}"
+            @click="foodCat=foodCat===c.name?'':c.name;searchFoods()"><span class="cat-icon">{{ c.icon }}</span>{{ c.name }}</div>
+        </div>
+        <div class="sheet-body">
+          <div v-for="f in foodResults" :key="f.id" class="rec-card" @click="pickFood(f)" style="cursor:pointer;">
+            <div class="rec-icon" :style="{background:catBg(f.category)}">{{ foodCatIcon(f.category) }}</div>
+            <div class="rec-info"><div class="rec-name">{{ f.name }}</div><div class="rec-meta">{{ f.calories }} kcal / {{ f.unit }}</div></div>
+            <span class="f11" style="background:rgba(0,0,0,0.04);padding:3px 8px;border-radius:6px;">{{ f.category }}</span>
+          </div>
+          <div v-if="!foodSearch && foodResults.length===0" style="padding-top:4px;">
+            <span class="section-label" style="padding-left:0;">🔥 快捷选择</span>
+            <div class="quick-tags">
+              <div v-for="q in quickFoods" :key="q.name" class="quick-tag" @click="pickFood(q)"><span>{{ foodCatIcon(q.category) }}</span>{{ q.name }} <span class="f11 text2">{{ q.calories }}kcal</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="sheet-footer" v-if="selectedFood">
+          <div class="flex-row gap8 mb8">
+            <div class="rec-icon" :style="{background:catBg(selectedFood.category)}">{{ foodCatIcon(selectedFood.category) }}</div>
+            <div><b>{{ selectedFood.name }}</b><div class="f11 text2">{{ selectedFood.calories }} kcal / {{ selectedFood.unit }}</div></div>
+          </div>
+          <div class="flex-row gap8 mb8">
+            <input v-model.number="foodAmount" type="number" placeholder="份量(g)" style="flex:1;">
+            <div class="segmented" style="margin:0;">
+              <div v-for="m in [{k:'breakfast',l:'早'},{k:'lunch',l:'午'},{k:'dinner',l:'晚'},{k:'snack',l:'加'}]" :key="m.k"
+                class="seg-item" :class="{active:foodMeal===m.k}" @click="foodMeal=m.k">{{ m.l }}</div>
+            </div>
+          </div>
+          <div v-if="foodAmount>0" class="f13 text-green mb8">≈ {{ Math.round(selectedFood.calories * foodAmount / 100 * 10) / 10 }} kcal</div>
+          <button class="btn btn-green" style="width:100%;padding:12px;" @click="addDietRecord">确认添加</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ EDIT PROFILE MODAL ============ -->
+    <div class="sheet-mask" v-if="showEditProfile" @click.self="showEditProfile=false">
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header"><div class="flex-between"><h3>编辑身体数据</h3><button class="btn btn-ghost btn-sm" @click="showEditProfile=false">取消</button></div></div>
+        <div class="sheet-body">
+          <div class="flex-row gap8 mb8">
+            <div style="flex:1;"><label class="f11 text2">性别</label><select v-model="editProfile.gender" style="padding:8px;font-size:14px;"><option value="male">男</option><option value="female">女</option></select></div>
+            <div style="flex:1;"><label class="f11 text2">年龄</label><input v-model.number="editProfile.age" type="number"></div>
+          </div>
+          <div class="flex-row gap8 mb8">
+            <div style="flex:1;"><label class="f11 text2">身高 cm</label><input v-model.number="editProfile.height" type="number"></div>
+            <div style="flex:1;"><label class="f11 text2">体重 kg</label><input v-model.number="editProfile.currentWeight" type="number" step="0.1"></div>
+          </div>
+          <div class="flex-row gap8 mb8">
+            <div style="flex:1;"><label class="f11 text2">目标体重 kg</label><input v-model.number="editProfile.targetWeight" type="number"></div>
+            <div style="flex:1;"><label class="f11 text2">目标</label><select v-model="editProfile.goal" style="padding:8px;font-size:14px;"><option value="lose">减脂</option><option value="gain">增肌</option><option value="maintain">维持</option></select></div>
+          </div>
+          <label class="f11 text2">活动系数</label>
+          <select v-model="editProfile.activityLevel" style="padding:8px;font-size:14px;margin-bottom:12px;">
+            <option :value="1.2">1.2 久坐少动</option><option :value="1.375">1.375 轻度活动</option><option :value="1.55">1.55 中度活动</option><option :value="1.725">1.725 高度活动</option><option :value="1.9">1.9 极高活动</option>
+          </select>
+          <div class="tip-card" style="margin:0 0 12px;">
+            <div class="f11" style="line-height:1.8;">📐 <b>BMR</b> = {{ bmrFormula }} kcal<br>📊 <b>TDEE</b> = {{ Math.round(bmrCalc * editProfile.activityLevel) }} kcal<br>🎯 <b>推荐摄入</b> = {{ Math.max(1200, Math.round(bmrCalc * editProfile.activityLevel + (editProfile.goal==='lose'?-500:editProfile.goal==='gain'?300:0))) }} kcal</div>
+          </div>
+          <button class="btn btn-primary" style="width:100%;padding:12px;" @click="saveProfile();showEditProfile=false">💾 保存</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ EXERCISE SHEET ============ -->
+    <div class="sheet-mask" v-if="showEx" @click.self="showEx=false">
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div class="flex-between"><h3>添加运动</h3><button class="btn btn-ghost btn-sm" @click="showEx=false">取消</button></div>
+          <input v-model="exSearch" class="mt8" placeholder="搜索运动..." @keyup.enter="searchExercises" autofocus>
+        </div>
+        <div class="cat-scroll">
+          <div v-for="c in exCats" :key="c.name" class="cat-chip" :class="{active:exCat===c.name}"
+            @click="exCat=exCat===c.name?'':c.name;searchExercises()"><span class="cat-icon">{{ c.icon }}</span>{{ c.name }}</div>
+        </div>
+        <div class="sheet-body">
+          <div v-for="e in exResults" :key="e.id" class="rec-card" @click="pickExercise(e)" style="cursor:pointer;">
+            <div class="rec-icon" :style="{background:exCatBg(e.category)}">{{ exCatIcon(e.category) }}</div>
+            <div class="rec-info"><div class="rec-name">{{ e.name }}</div><div class="rec-meta">MET {{ e.met }} · {{ e.category }}</div></div>
+          </div>
+          <div v-if="!exSearch && exResults.length===0" style="padding-top:4px;">
+            <span class="section-label" style="padding-left:0;">🔥 快捷选择</span>
+            <div class="quick-tags">
+              <div v-for="q in quickExercises" :key="q.name" class="quick-tag" @click="pickExercise(q)"><span>{{ exCatIcon(q.category) }}</span>{{ q.name }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="sheet-footer" v-if="selectedEx">
+          <div class="flex-row gap8 mb8">
+            <div class="rec-icon" :style="{background:exCatBg(selectedEx.category)}">{{ exCatIcon(selectedEx.category) }}</div>
+            <div><b>{{ selectedEx.name }}</b><div class="f11 text2">MET {{ selectedEx.met }}</div></div>
+          </div>
+          <div class="flex-row gap8 mb8">
+            <input v-model.number="exDuration" type="number" placeholder="时长(分钟)" style="flex:1;">
+            <span class="f13 text2">分钟</span>
+          </div>
+          <div v-if="exDuration>0" class="f13 text-orange mb8">≈ {{ Math.round(selectedEx.met * profile.current_weight * (exDuration/60) * 10) / 10 }} kcal</div>
+          <button class="btn btn-orange" style="width:100%;padding:12px;" @click="addExRecord">确认添加</button>
+        </div>
+      </div>
+    </div>
+  </template>
+</div>
+
+<script>
+const { createApp, ref, computed } = Vue
+
+createApp({
+  setup() {
+    const apiBase = 'http://localhost:8000'
+    const token = ref('')
+    const loggedIn = ref(false)
+    const tab = ref('dashboard')
+    const apiError = ref('')
+    const tabs = [
+      { key:'dashboard', label:'仪表盘', icon:'📊' },
+      { key:'diet', label:'饮食', icon:'🍽️' },
+      { key:'exercise', label:'运动', icon:'🏃' },
+      { key:'profile', label:'我的', icon:'👤' },
+    ]
+
+    // ===== USER & SUMMARY =====
+    const profile = ref({ id:0, daily_calorie_target:2000, current_weight:70, target_weight:65, height:170, goal:'lose', protein_target:0, fat_target:0, carbs_target:0 })
+    const summary = ref({ calories_in:0, calories_out:0, bmr:0, net_calories:0, protein_total:0, fat_total:0, carbs_total:0, exercise_minutes:0, exercise_count:0 })
+    const waterCount = ref(0)
+
+    const remainCal = computed(() => Math.round((profile.value.daily_calorie_target - summary.value.calories_in) * 10) / 10)
+    const calPct = computed(() => Math.min(100, Math.round(summary.value.calories_in / profile.value.daily_calorie_target * 100)))
+    const calStatus = computed(() => calPct.value >= 100 ? '已超出预算' : calPct.value >= 80 ? '接近上限' : remainCal.value + ' kcal 剩余')
+
+    const macros = computed(() => [
+      { name:'蛋白质', current:summary.value.protein_total, target:profile.value.protein_target, pct:profile.value.protein_target>0?Math.min(100,summary.value.protein_total/profile.value.protein_target*100):0, color:'#FF9500' },
+      { name:'脂肪', current:summary.value.fat_total, target:profile.value.fat_target, pct:profile.value.fat_target>0?Math.min(100,summary.value.fat_total/profile.value.fat_target*100):0, color:'#FFCC00' },
+      { name:'碳水', current:summary.value.carbs_total, target:profile.value.carbs_target, pct:profile.value.carbs_target>0?Math.min(100,summary.value.carbs_total/profile.value.carbs_target*100):0, color:'#007AFF' },
+    ])
+
+    // Meal distribution
+    const mealDist = computed(() => {
+      const meals = { breakfast:0, lunch:0, dinner:0, snack:0 }
+      dietRecords.value.forEach(r => { meals[r.meal_type] = (meals[r.meal_type]||0) + r.calories })
+      const max = Math.max(1, ...Object.values(meals))
+      return [
+        { name:'早', pct:Math.max(4,meals.breakfast/max*100), color:'#FFCC00' },
+        { name:'午', pct:Math.max(4,meals.lunch/max*100), color:'#FF9500' },
+        { name:'晚', pct:Math.max(4,meals.dinner/max*100), color:'#FF6B35' },
+        { name:'加', pct:Math.max(4,meals.snack/max*100), color:'#FFD54F' },
+      ]
+    })
+
+    // ===== DIET =====
+    const dietDate = ref(new Date().toISOString().slice(0,10))
+    const dietDateLabel = computed(() => {
+      const today = new Date().toISOString().slice(0,10); const yesterday = new Date(Date.now()-86400000).toISOString().slice(0,10)
+      if (dietDate.value===today) return '今天'; if (dietDate.value===yesterday) return '昨天'; return dietDate.value
+    })
+    const dietRecords = ref([])
+    const dietMeal = ref('')
+    const dietSummary = ref({ calories:0, protein:0, fat:0, carbs:0 })
+    const filteredDiets = computed(() => dietMeal.value ? dietRecords.value.filter(r=>r.meal_type===dietMeal.value) : dietRecords.value)
+
+    const foodCats = ref([])
+    const foodCat = ref('')
+    const showDiet = ref(false)
+    const foodSearch = ref('')
+    const foodResults = ref([])
+    const selectedFood = ref(null)
+    const foodAmount = ref(100)
+    const foodMeal = ref('lunch')
+    const quickFoods = ref([])
+
+    // ===== EXERCISE =====
+    const exRecords = ref([])
+    const exSummary = ref({ calories:0, duration:0, count:0 })
+    const exCats = ref([])
+    const exCat = ref('')
+    const showEx = ref(false)
+    const exSearch = ref('')
+    const exResults = ref([])
+    const selectedEx = ref(null)
+    const exDuration = ref(30)
+    const quickExercises = ref([])
+
+    // ===== EDITABLE PROFILE =====
+    const editProfile = ref({
+      gender:'male', age:25, height:170, currentWeight:70, targetWeight:65, goal:'lose', activityLevel:1.55
+    })
+
+    // BMR calculation (Mifflin-St Jeor formula)
+    const bmrCalc = computed(() => {
+      const w = editProfile.value.currentWeight || 70
+      const h = editProfile.value.height || 170
+      const a = editProfile.value.age || 25
+      const bmr = 10*w + 6.25*h - 5*a
+      return editProfile.value.gender==='male' ? bmr+5 : bmr-161
+    })
+    const bmrFormula = computed(() => {
+      const w=editProfile.value.currentWeight||70; const h=editProfile.value.height||170; const a=editProfile.value.age||25
+      const base = `10×${w} + 6.25×${h} - 5×${a}`
+      return editProfile.value.gender==='male' ? `${base} + 5 = ${Math.round(bmrCalc.value)}` : `${base} - 161 = ${Math.round(bmrCalc.value)}`
+    })
+    const goalAdjustLabel = computed(() => editProfile.value.goal==='lose'?'热量缺口（减脂）':editProfile.value.goal==='gain'?'热量盈余（增肌）':'维持体重')
+
+    async function saveProfile() {
+      const macros = calcMacros(calcDailyTarget(bmrCalc.value, editProfile.value.activityLevel, editProfile.value.goal), editProfile.value.goal)
+      const body = { ...editProfile.value, dailyCalorieTarget:calcDailyTarget(bmrCalc.value, editProfile.value.activityLevel, editProfile.value.goal), proteinTarget:macros.protein, fatTarget:macros.fat, carbsTarget:macros.carbs }
+      try {
+        const d = await api('/api/user/profile', { method:'PUT', body })
+        if (d.id) { profile.value = d; alert('已保存！BMR='+Math.round(bmrCalc.value)+' kcal, 目标='+profile.value.daily_calorie_target+' kcal') }
+      } catch(e) { alert('保存失败: '+e.message) }
+    }
+
+    function calcDailyTarget(bmr, al, goal) {
+      const tdee = bmr * al
+      if (goal==='lose') return Math.max(1200, Math.round(tdee-500))
+      if (goal==='gain') return Math.round(tdee+300)
+      return Math.round(tdee)
+    }
+    function calcMacros(cals, goal) {
+      let pp, fp, cp
+      if (goal==='lose') { pp=0.35; fp=0.25; cp=0.40 }
+      else if (goal==='gain') { pp=0.30; fp=0.20; cp=0.50 }
+      else { pp=0.25; fp=0.30; cp=0.45 }
+      return { protein:Math.round(cals*pp/4*10)/10, fat:Math.round(cals*fp/9*10)/10, carbs:Math.round(cals*cp/4*10)/10 }
+    }
+
+    // ===== WEIGHT =====
+    const weightRecords = ref([])
+    const weightInput = ref('')
+    const weekly = ref({})
+    const monthly = ref({})
+    const reportPeriod = ref('day')
+    const showEditProfile = ref(false)
+
+    const todayDetail = computed(() => [
+      { label:'蛋白质', value:Math.round(summary.value.protein_total)+' / '+(profile.value.protein_target||0)+'g' },
+      { label:'脂肪', value:Math.round(summary.value.fat_total)+' / '+(profile.value.fat_target||0)+'g' },
+      { label:'碳水', value:Math.round(summary.value.carbs_total)+' / '+(profile.value.carbs_target||0)+'g' },
+      { label:'运动时长', value:summary.value.exercise_minutes+' 分钟' },
+      { label:'运动次数', value:summary.value.exercise_count+' 次' },
+      { label:'基础代谢', value:Math.round(summary.value.bmr)+' kcal' },
+    ])
+    const monthlyDetail = computed(() => [
+      { label:'运动总时长', value:(monthly.value.total_exercise_minutes||0)+' 分钟' },
+      { label:'日均蛋白质', value:Math.round(monthly.value.avg_protein||0)+'g' },
+      { label:'体重变化', value:monthly.value.weight_change ? ((monthly.value.weight_change>0?'+':'')+monthly.value.weight_change+' kg') : '-' },
+      { label:'达标天数', value:(monthly.value.goal_days||0)+' / '+(monthly.value.total_days||30)+' 天' },
+    ])
+    function goalLabel(g) { return {lose:'🎯 减脂',gain:'💪 增肌',maintain:'⚖️ 维持'}[g]||'' }
+    function goalShort(g) { return {lose:'🎯 减脂',gain:'💪 增肌',maintain:'⚖️ 维持'}[g]||'' }
+    function goalColor(g) { return {lose:'linear-gradient(135deg,#FF9500,#FF3B30)',gain:'linear-gradient(135deg,#34C759,#007AFF)',maintain:'linear-gradient(135deg,#5AC8FA,#34C759)'}[g]||'#eee' }
+    function goalEmoji(g) { return {lose:'🎯',gain:'💪',maintain:'⚖️'}[g]||'😊' }
+    function activityLabel(a) { const m={1.2:'久坐',1.375:'轻度',1.55:'中度',1.725:'高度',1.9:'极高'}; return '🏃 '+ (m[a]||a) }
+    function activityShort(a) { const m={1.2:'久坐',1.375:'轻度运动',1.55:'中等运动',1.725:'经常运动',1.9:'高强度运动'}; return '🏃 '+ (m[a]||a) }
+    function dayShort(i) { return ['一','二','三','四','五','六','日'][i]||'' }
+    function weekBarH(cal) { const max = Math.max(1, ...(weekly.value.daily_items||[]).map(d=>d.calories_in||0)); return Math.max(3, (cal||0)/max*100) }
+
+    async function loadMonthly() {
+      try {
+        const today = new Date(); const start = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0,10)
+        // Try weekly endpoint as approximation, or compute from available data
+        monthly.value = await api('/api/analysis/weekly?week_start='+start) || {}
+        monthly.value.month_start = start
+      } catch(e) { monthly.value = {} }
+    }
+
+    // ===== API =====
+    async function api(path, opts={}) {
+      const headers = { 'Content-Type':'application/json' }
+      if (token.value) headers['Authorization'] = `Bearer ${token.value}`
+      const res = await fetch(apiBase + path, { headers, ...opts, body:opts.body ? JSON.stringify(opts.body) : undefined })
+      if (res.status === 401) { loggedIn.value = false; token.value = ''; throw new Error('未登录') }
+      return res.json()
+    }
+
+    async function login() {
+      apiError.value = ''
+      try {
+        const res = await fetch(apiBase + '/api/auth/dev-login', { method:'POST', headers:{'Content-Type':'application/json'} })
+        const data = await res.json()
+        if (data.access_token) { token.value = data.access_token; loggedIn.value = true; await loadAll() }
+        else apiError.value = data.detail || '登录失败'
+      } catch(e) { apiError.value = '无法连接后端，请确认服务已启动' }
+    }
+
+    async function loadAll() {
+      try {
+        const [p, s, w] = await Promise.all([api('/api/user/profile'), api('/api/user/daily-summary'), api('/api/weight/records?days=30')])
+        if (p.id) { profile.value = p; editProfile.value = { gender:p.gender,age:p.age,height:p.height,currentWeight:p.current_weight,targetWeight:p.target_weight,goal:p.goal,activityLevel:p.activity_level } }
+        if (s.date) summary.value = s; if (w.records) weightRecords.value = w.records
+        const fc = await api('/api/foods/categories'); foodCats.value = fc.categories || []
+        const ec = await api('/api/exercises/categories'); exCats.value = ec.categories || []
+        quickFoods.value = [{name:'白米饭',category:'主食',calories:116,protein:2.6,fat:0.3,carbs:25.9,unit:'100g',id:1},{name:'鸡胸肉',category:'肉类',calories:133,protein:31,fat:1.2,carbs:0,unit:'100g',id:24},{name:'鸡蛋(煮)',category:'蛋奶',calories:144,protein:13.3,fat:8.8,carbs:2.8,unit:'100g',id:15},{name:'西兰花',category:'蔬菜',calories:34,protein:2.8,fat:0.4,carbs:6.6,unit:'100g',id:47},{name:'牛奶(全脂)',category:'蛋奶',calories:61,protein:3,fat:3.2,carbs:5,unit:'100ml',id:19},{name:'苹果',category:'水果',calories:53,protein:0.3,fat:0.2,carbs:13.8,unit:'100g',id:67}]
+        quickExercises.value = [{name:'跑步(8km/h)',category:'跑步',met:8,id:2},{name:'游泳(自由泳)',category:'游泳',met:8.3,id:11},{name:'力量训练(中强度)',category:'力量',met:5,id:25},{name:'HIIT训练',category:'有氧',met:8,id:20},{name:'骑行(16-19km/h)',category:'骑行',met:6.8,id:15},{name:'Hatha瑜伽',category:'瑜伽',met:2.5,id:37}]
+        await Promise.all([loadDiets(), loadExercises(), loadWeekly(), loadMonthly()])
+      } catch(e) { console.error(e) }
+    }
+
+    async function loadDiets() { try { const d = await api('/api/diet/records?record_date='+dietDate.value); dietRecords.value=d.items||[]; dietSummary.value={calories:d.total_calories||0,protein:d.total_protein||0,fat:d.total_fat||0,carbs:d.total_carbs||0} } catch(e){} }
+    async function loadExercises() { try { const d = await api('/api/exercise/records?record_date='+dietDate.value); exRecords.value=d.items||[]; exSummary.value={calories:d.total_calories||0,duration:d.total_duration||0,count:d.total_count||0} } catch(e){} }
+    async function loadWeekly() { try { const today=new Date(); const day=today.getDay(); const monday=new Date(today); monday.setDate(today.getDate()-(day===0?6:day-1)); weekly.value=await api('/api/analysis/weekly?week_start='+monday.toISOString().slice(0,10)) } catch(e){} }
+    function changeDate(delta) { const d=new Date(dietDate.value); d.setDate(d.getDate()+delta); dietDate.value=d.toISOString().slice(0,10); loadDiets(); loadExercises() }
+
+    function openDietSheet() { showDiet.value=true; foodResults.value=[]; selectedFood.value=null; foodSearch.value=''; foodCat.value=''; }
+    async function searchFoods() { let u='/api/foods/search?page_size=50'; if(foodSearch.value) u+='&keyword='+encodeURIComponent(foodSearch.value); if(foodCat.value) u+='&category='+encodeURIComponent(foodCat.value); const d=await api(u); foodResults.value=d.items||[] }
+    function pickFood(f) { selectedFood.value=f; foodAmount.value=100 }
+    async function addDietRecord() { if(!selectedFood.value||!foodAmount.value)return; const f=selectedFood.value; const r=foodAmount.value/100; await fetch(apiBase+'/api/diet/records',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${token.value}`},body:JSON.stringify({food_id:f.id,food_name:f.name,amount:foodAmount.value,unit:'g',calories:Math.round(f.calories*r*10)/10,protein:Math.round(f.protein*r*10)/10,fat:Math.round(f.fat*r*10)/10,carbs:Math.round(f.carbs*r*10)/10,meal_type:foodMeal.value,record_date:dietDate.value})}); showDiet.value=false; await loadAll() }
+    async function delDiet(id) { await fetch(apiBase+'/api/diet/records/'+id,{method:'DELETE',headers:{'Authorization':`Bearer ${token.value}`}}); await loadAll() }
+
+    function openExSheet() { showEx.value=true; exResults.value=[]; selectedEx.value=null; exSearch.value=''; exCat.value=''; }
+    async function searchExercises() { let u='/api/exercises/search?page_size=50'; if(exSearch.value) u+='&keyword='+encodeURIComponent(exSearch.value); if(exCat.value) u+='&category='+encodeURIComponent(exCat.value); const d=await api(u); exResults.value=d.items||[] }
+    function pickExercise(e) { selectedEx.value=e; exDuration.value=30 }
+    async function addExRecord() { if(!selectedEx.value||!exDuration.value)return; const e=selectedEx.value; const cal=Math.round(e.met*profile.value.current_weight*(exDuration.value/60)*10)/10; await fetch(apiBase+'/api/exercise/records',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${token.value}`},body:JSON.stringify({exercise_id:e.id,exercise_name:e.name,duration:exDuration.value,met:e.met,calories:cal,record_date:dietDate.value})}); showEx.value=false; await loadAll() }
+    async function delEx(id) { await fetch(apiBase+'/api/exercise/records/'+id,{method:'DELETE',headers:{'Authorization':`Bearer ${token.value}`}}); await loadAll() }
+
+    async function addWeight() { if(!weightInput.value)return; await api('/api/weight/records',{method:'POST',body:{weight:parseFloat(weightInput.value),record_date:new Date().toISOString().slice(0,10)}}); weightInput.value=''; await loadAll() }
+
+    function switchTab(k) { tab.value=k; if(k==='diet'||k==='exercise'){loadDiets();loadExercises()}; if(k==='profile')loadAll() }
+    function mealLabel(t) { return {breakfast:'早餐',lunch:'午餐',dinner:'晚餐',snack:'加餐'}[t]||t }
+
+    // Icon helpers
+    const CAT_ICONS = {主食:'🍚',肉类:'🥩',水产:'🐟',蛋奶:'🥚',蔬菜:'🥬',水果:'🍎',坚果:'🥜',零食:'🍪',饮品:'🥤',中餐:'🍳',速食:'🍝',调味品:'🧂',补剂:'💊',其他:'📦'}
+    const CAT_BGS = {主食:'#FFF3E0',肉类:'#FFEBEE',水产:'#E3F2FD',蛋奶:'#FFF8E1',蔬菜:'#E8F5E9',水果:'#FCE4EC',坚果:'#EFEBE9',零食:'#FBE9E7',饮品:'#E0F7FA',中餐:'#FFF8E1',速食:'#ECEFF1',调味品:'#F5F5F5',补剂:'#EDE7F6',其他:'#ECEFF1'}
+    const EX_ICONS = {跑步:'🏃',步行:'🚶',游泳:'🏊',骑行:'🚴',有氧:'💓',力量:'🏋️',瑜伽:'🧘',武术:'🥊',球类:'⚽',户外:'🏔️',舞蹈:'💃',日常:'🏠'}
+    const EX_BGS = {跑步:'#FBE9E7',步行:'#F1F8E9',游泳:'#E3F2FD',骑行:'#FFF3E0',有氧:'#FCE4EC',力量:'#FFEBEE',瑜伽:'#F3E5F5',武术:'#E8EAF6',球类:'#E8F5E9',户外:'#ECEFF1',舞蹈:'#FCE4EC',日常:'#EFEBE9'}
+    function foodCatIcon(c) { return CAT_ICONS[c]||'🍽️' }
+    function catBg(c) { return CAT_BGS[c]||'#F5F5F5' }
+    function foodCatName(name) { const r=dietRecords.value.find(d=>d.food_name===name); if(r){ const qf=quickFoods.value.find(f=>f.name===name); if(qf)return qf.category } return '其他' }
+    function foodIconBg(name) { return catBg(foodCatName(name)) }
+    function exCatIcon(c) { return EX_ICONS[c]||'💪' }
+    function exCatBg(c) { return EX_BGS[c]||'#F5F5F5' }
+    function exCatName(name) { const r=exRecords.value.find(e=>e.exercise_name===name); if(r){ const qe=quickExercises.value.find(e=>e.name===name); if(qe)return qe.category } return '其他' }
+    function exIcon(name) { return exCatIcon(exCatName(name)) }
+
+    return {
+      apiBase, token, loggedIn, tab, tabs, apiError, login, switchTab, loadAll,
+      profile, summary, waterCount, remainCal, calPct, calStatus, macros, mealDist,
+      editProfile, bmrFormula, bmrCalc, goalAdjustLabel, saveProfile,
+      dietDate, dietDateLabel, dietRecords, dietMeal, dietSummary, filteredDiets, changeDate,
+      foodCats, foodCat, showDiet, foodSearch, foodResults, selectedFood, foodAmount, foodMeal,
+      quickFoods, openDietSheet, searchFoods, pickFood, addDietRecord, delDiet, foodCatIcon, catBg, foodCatName, foodIconBg,
+      exRecords, exSummary, exCats, exCat, showEx, exSearch, exResults, selectedEx, exDuration,
+      quickExercises, openExSheet, searchExercises, pickExercise, addExRecord, delEx,
+      exCatIcon, exCatBg, exCatName, exIcon,
+      weightRecords, weightInput, weekly, monthly, reportPeriod, showEditProfile,
+      todayDetail, monthlyDetail, goalLabel, goalShort, goalColor, goalEmoji, activityLabel, activityShort, dayShort, weekBarH, loadMonthly, addWeight, mealLabel
+    }
+  }
+}).mount('#app')
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "Bash(/Users/xyk/anaconda3/bin/python3.11 -m pytest tests/test_calorie.py -v --tb=short)"
+    ]
+  }
+}
